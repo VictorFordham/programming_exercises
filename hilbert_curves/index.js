@@ -5,6 +5,33 @@ const ctx = canvas.getContext("2d");
 
 const mousePosition = {x: 0, y: 0};
 
+const DIRECTION = {
+    UP: 0,
+    DOWN: 1,
+    LEFT: 2,
+    RIGHT: 3,
+};
+
+const DIRECTION_TO_IDX_OFFSET = {
+    [DIRECTION.UP]: [-1, 0],
+    [DIRECTION.DOWN]: [1, 0],
+    [DIRECTION.LEFT]: [0, -1],
+    [DIRECTION.RIGHT]: [0, 1],
+};
+
+const rotateDirection = (dir, quarterRotations) => {
+    quarterRotations = quarterRotations >= 0 ? quarterRotations % 4 : 4 + quarterRotations % 4;
+    let [x, y] = dir;
+
+    for (let _ = 0; _ < quarterRotations; _++) {
+        let tmp = x;
+        x = -y;
+        y = tmp;
+    }
+    
+    return dir;
+};
+
 class Animation {
     constructor(start, end, f, extra={}) {
         this.start = start;
@@ -104,29 +131,24 @@ const drawLine = (a, b, c, d) => {
     ctx.stroke();
 };
 
-const rotate = (x, y, angle) => {
-    const c = Math.cos(angle);
-    const s = Math.sin(angle);
-
-    return [x * c - y * s, x * s + y * c];
-}
-
-const defineCurve = (startX, startY, increment, depth, rotation=0, forward=true) => {
+const defineCurve = (grid, startX, startY, depth, rotation=0, forward=true) => {
     let moves = [
-        3 * Math.PI / 2,
-        0,
-        Math.PI / 2,
-    ];
+        DIRECTION.UP,
+        DIRECTION.RIGHT,
+        DIRECTION.DOWN,
+    ].map(x => rotateDirection(x, rotation));
+
     if (!forward) {
-        moves = moves.reverse().map(x => x + Math.PI);
+        moves = moves.reverse().map(x => rotateDirection(x, 2));
     }
 
     if (depth <= 1) {
         let prevX = startX;
         let prevY = startY;
         for (let move of moves) {
-            const [x, y] = rotate(increment, 0, move + rotation);
-            drawLine(prevX, prevY, prevX + x, prevY + y);
+            const [x, y] = DIRECTION_TO_IDX_OFFSET[move];
+            grid[prevX][prevY] = move;
+
             prevX += x;
             prevY += y;
         }
@@ -134,8 +156,25 @@ const defineCurve = (startX, startY, increment, depth, rotation=0, forward=true)
         return [prevX, prevY];
     }
 
-    const dir = forward ? Math.PI / 2 : -Math.PI / 2;
-    const [section0X, section0Y] = defineCurve(startX, startY, increment, depth - 1, rotation + dir, !forward);
+    const dir = forward ? 1 : -1;
+    let prevX = startX;
+    let prevY = startY;
+    let params = [
+        [dir, !forward],
+        [0, forward],
+        [0, forward],
+        [-dir, !forward],
+    ];
+    if (!forward) {
+        params = params.reverse();
+    }
+
+    for (let [rotOffset, nextForward] of params) {
+        const [sectionEndX, sectionEndY] = defineCurve(grid, prevX, prevY, depth - 1, rotation + rotOffset, nextForward);
+
+        
+    }
+    const [section0X, section0Y] = defineCurve(grid, startX, startY, depth - 1, rotation + dir, !forward);
     const [move0X, move0Y] = rotate(increment, 0, moves[0] + rotation);
     let curX = section0X + move0X;
     let curY = section0Y + move0Y;
