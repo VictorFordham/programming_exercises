@@ -169,12 +169,17 @@ let applyGravity = (sources, objects, delta) => {
         for (let j = 0; j < objects.length; j++) {
             if (sources[i] == objects[j]) continue;
             let rSquared = Math.pow(sources[i].x - objects[j].x, 2) + Math.pow(sources[i].y - objects[j].y, 2);
-            let angle = Math.atan2(sources[i].y - objects[j].y, sources[i].x - objects[j].x);
-            let vec = rotate(1, 0, angle);
-            let scale = 0;
-            if (rSquared != 0) scale = (gravityPower * sources[i].mass) / rSquared;
-            objects[j].xVel += vec[0] * scale * delta;
-            objects[j].yVel += vec[1] * scale * delta;
+            if (rSquared == 0) continue;
+
+
+            // let angle = Math.atan2(sources[i].y - objects[j].y, sources[i].x - objects[j].x);
+            // let vec = rotate(1, 0, angle);
+            let norm = Math.sqrt(rSquared);
+            let vecX = (sources[i].x - objects[j].x) / norm;
+            let vecY = (sources[i].y - objects[j].y) / norm;
+            let scale = (gravityPower * sources[i].mass) / rSquared;
+            objects[j].xVel += vecX * scale * delta;
+            objects[j].yVel += vecY * scale * delta;
         }
 };
 
@@ -222,7 +227,25 @@ let gameEngine = timestamp => {
     // let i = applyRotation(1, 0, cosine, sine);
     let j = applyRotation(0, 1, cosine, sine);
 
-    environment.scene = environment.scene.filter(obj => ((obj.x >= 0 && obj.x <= width) && (obj.y >= 0 && obj.y <= height) || !obj.despawnable) && (Math.pow(obj.x - sun.x, 2) + Math.pow(obj.y - sun.y, 2) > 900 || obj == sun));
+    // environment.scene = environment.scene.filter(obj => ((obj.x >= 0 && obj.x <= width) && (obj.y >= 0 && obj.y <= height) || !obj.despawnable) && (Math.pow(obj.x - sun.x, 2) + Math.pow(obj.y - sun.y, 2) > 900 || obj == sun));
+
+    let rearPointer = environment.scene.length-1;
+    for (let i = environment.scene.length-1; i >= 0; i--) {
+        let obj = environment.scene[i];
+        let outsideBounds = obj.x < 0 || obj.x > width || obj.y < 0 || obj.y > height;
+        let eatenBySun = Math.pow(obj.x - sun.x, 2) + Math.pow(obj.y - sun.y, 2) <= 900;
+
+        if (obj.despawnable && obj != sun && (outsideBounds || eatenBySun)) {
+            let tmp = environment.scene[rearPointer];
+            environment.scene[rearPointer] = environment.scene[i];
+            environment.scene[i] = tmp;
+            rearPointer--;
+        }
+    }
+
+    for (let i = environment.scene.length-1; i > rearPointer; i--) {
+        environment.scene.pop();
+    }
 
     if (input.fire) {
         let [xBullet, yBullet] = applyRotation(0, -20, cosine, sine);
